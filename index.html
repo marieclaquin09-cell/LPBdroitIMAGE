@@ -546,6 +546,26 @@ function PageHistorique({recueils,pendingCount,onChanged,showToast,isOnline}){
   function toggleSelectAll(){if(allSelected){setSelected(p=>{const n=new Set(p);allFilteredIds.forEach(id=>n.delete(id));return n;});}else{setSelected(p=>{const n=new Set(p);allFilteredIds.forEach(id=>n.add(id));return n;});}}
   function toggleItem(id){setSelected(p=>{const n=new Set(p);n.has(id)?n.delete(id):n.add(id);return n;});}
   function toggleGroupSel(g){const ids=g.items.map(r=>r.id);const all=ids.every(id=>selected.has(id));setSelected(p=>{const n=new Set(p);ids.forEach(id=>all?n.delete(id):n.add(id));return n;});}
+  async function delGroup(g){
+    const ids=g.items.filter(r=>!r.pending).map(r=>r.id);
+    if(!ids.length){showToast('⚠️ Rien à supprimer (enregistrements hors ligne non synchronisés)');return;}
+    if(!confirm('Supprimer toute la sortie « '+(g.activite||'sans titre')+' » du '+new Date(g.date+'T12:00:00').toLocaleDateString('fr-FR')+' ('+ids.length+' recueil'+(ids.length>1?'s':'')+') ? Cette action est définitive.'))return;
+    if(!isOnline){showToast('⚠️ Connexion requise pour supprimer');return;}
+    const{error}=await sb.from('recueils').delete().in('id',ids);
+    if(error){showToast('❌ '+error.message);return;}
+    setSelected(p=>{const n=new Set(p);ids.forEach(id=>n.delete(id));return n;});
+    showToast('🗑️ Sortie supprimée');onChanged();
+  }
+  async function delSelected(){
+    const ids=selectedItems.filter(r=>!r.pending).map(r=>r.id);
+    if(!ids.length)return;
+    if(!confirm('Supprimer les '+ids.length+' recueil'+(ids.length>1?'s':'')+' sélectionné'+(ids.length>1?'s':'')+' ? Cette action est définitive.'))return;
+    if(!isOnline){showToast('⚠️ Connexion requise pour supprimer');return;}
+    const{error}=await sb.from('recueils').delete().in('id',ids);
+    if(error){showToast('❌ '+error.message);return;}
+    setSelected(new Set());
+    showToast('🗑️ '+ids.length+' supprimé'+(ids.length>1?'s':''));onChanged();
+  }
   function toggleGroup(key){setExpanded(p=>{const n=new Set(p);n.has(key)?n.delete(key):n.add(key);return n;});}
   async function delItem(id){
     if(!confirm('Supprimer cet enregistrement ?'))return;
@@ -597,6 +617,7 @@ function PageHistorique({recueils,pendingCount,onChanged,showToast,isOnline}){
     h('div',{className:'export-bar'},
       h('span',{className:'export-count'},h('strong',null,filtered.length),' enregistrement'+(filtered.length>1?'s':''),selectedItems.length>0&&h('span',null,' · ',h('strong',null,selectedItems.length),' sélectionné'+(selectedItems.length>1?'s':''))),
       h('button',{className:'btn-sel-all',onClick:toggleSelectAll},allSelected?'☐ Tout décocher':'☑ Tout sélectionner'),
+      selectedItems.length>0&&h('button',{className:'btn-export',style:{background:'#C0392B',color:'#fff'},onClick:delSelected},'🗑 Supprimer sélection ('+selectedItems.length+')'),
       h('button',{className:'btn-export',onClick:shareOutlook,disabled:filtered.length===0},'📧 Partager par Outlook'),
       h('button',{className:'btn-export',onClick:exportCSV,disabled:filtered.length===0},'📥 '+(selectedItems.length>0?'Exporter sélection ('+selectedItems.length+')':'Exporter tout'))
     ),
@@ -611,6 +632,7 @@ function PageHistorique({recueils,pendingCount,onChanged,showToast,isOnline}){
             g.activite&&h('div',{className:'hist-group-sub'},'🎯 '+g.activite)
           ),
           h('span',{className:'hist-group-count'},g.items.length+' pers.'),
+          h('button',{className:'btn-del-sm',title:'Supprimer toute la sortie',style:{marginRight:6},onClick:e=>{e.stopPropagation();delGroup(g);}},'🗑'),
           h('span',{className:'hist-group-toggle'},isOpen?'▲':'▼')
         ),
         isOpen&&h('div',null,g.items.map(r=>{
