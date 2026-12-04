@@ -1,5 +1,5 @@
 // ── SERVICE WORKER — LPB Droit à l'image ──────────────────────────
-const CACHE_NAME = 'lpb-v2';
+const CACHE_NAME = 'lpb-v3';
 const OFFLINE_URLS = [
   './',
   './index.html',
@@ -37,6 +37,17 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(e.request).catch(() => new Response(JSON.stringify([]), {
       headers: {'Content-Type': 'application/json'}
     })));
+    return;
+  }
+
+  // Page principale : réseau en priorité (pour toujours avoir la dernière version), cache si hors ligne
+  if (e.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+    e.respondWith(
+      fetch(e.request).then(response => {
+        if (response.ok) { const c = response.clone(); caches.open(CACHE_NAME).then(cache => cache.put(e.request, c)); }
+        return response;
+      }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html') || caches.match('./')))
+    );
     return;
   }
 
