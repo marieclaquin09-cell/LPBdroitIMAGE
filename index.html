@@ -545,6 +545,7 @@ function PageHistorique({recueils,pendingCount,onChanged,showToast,isOnline}){
   const allSelected=allFilteredIds.length>0&&allFilteredIds.every(id=>selected.has(id));
   function toggleSelectAll(){if(allSelected){setSelected(p=>{const n=new Set(p);allFilteredIds.forEach(id=>n.delete(id));return n;});}else{setSelected(p=>{const n=new Set(p);allFilteredIds.forEach(id=>n.add(id));return n;});}}
   function toggleItem(id){setSelected(p=>{const n=new Set(p);n.has(id)?n.delete(id):n.add(id);return n;});}
+  function toggleGroupSel(g){const ids=g.items.map(r=>r.id);const all=ids.every(id=>selected.has(id));setSelected(p=>{const n=new Set(p);ids.forEach(id=>all?n.delete(id):n.add(id));return n;});}
   function toggleGroup(key){setExpanded(p=>{const n=new Set(p);n.has(key)?n.delete(key):n.add(key);return n;});}
   async function delItem(id){
     if(!confirm('Supprimer cet enregistrement ?'))return;
@@ -604,6 +605,7 @@ function PageHistorique({recueils,pendingCount,onChanged,showToast,isOnline}){
       const isOpen=expanded.has(g.key);
       return h('div',{key:g.key,className:'hist-group'},
         h('div',{className:'hist-group-header',onClick:()=>toggleGroup(g.key)},
+          (()=>{const nb=g.items.filter(r=>selected.has(r.id)).length;const full=nb===g.items.length;return h('div',{className:'hist-checkbox'+(nb>0?' chk':''),title:'Sélectionner toute la sortie',style:{marginRight:10,flexShrink:0},onClick:e=>{e.stopPropagation();toggleGroupSel(g);}},full?'✓':(nb>0?'–':''));})(),
           h('div',{style:{flex:1}},
             h('div',{className:'hist-group-title'},'📅 '+new Date(g.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})),
             g.activite&&h('div',{className:'hist-group-sub'},'🎯 '+g.activite)
